@@ -1212,6 +1212,11 @@ module nerv #(
 				endcase
 			end
 `endif
+			// Cast Instructions Starting 
+			// Instructions: CTUB, CTUH, CTUW, CTSB, CTSH, CTSW
+			OPCODE_CUSTOM_3: begin
+				// TODO: Implement cast decode and execution
+			end
 			default: illinsn = 1;
 		endcase
 
