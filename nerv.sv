@@ -412,6 +412,18 @@ module nerv #(
 
 	reg mem_wr_enable_q;
 
+	// Stage STAG: Sticky note thingy, as hardware forgets everything unsless we save it in flip flop
+	// _next: what we write on a note today
+	// _q what we read back from the saved note tmrw
+
+	reg        stag_phase2_next; // Do we need walk 2 on the next clock tick?
+	reg [31:0] stag_addr_next; // Here we write down which RAM addi to put the sticker on Walk 2
+	reg [2:0]  stag_tag_next; // Here we write down which 3-bit tag to put the sticker on Walk 2
+	reg        stag_phase2_q; // If this is 1, CPU knows Right now is Walk 2
+	reg [31:0] stag_addr_q; // The saved RAM address from the last cycle
+	reg [2:0]  stag_tag_q; // The saved 3-bit tag from the last cycle
+	reg        cycle_stag_p2; // A temporary DND the CPU has during Walk 2 so nothing shuts off the RAM write
+
 	// delayed copies of mem_rd (and mem_wr for NERV_FAULTS)
 	always @(posedge clock) begin
 		if (!stall) begin
@@ -420,10 +432,16 @@ module nerv #(
 			mem_rd_func_q <= mem_rd_func; // 2 Cycle Memory Tag Pipeline 
 			mem_rd_tag_q <= mem_rd_tag; // Fixes the 2 cycle load problem. Latches the tag from Cycle 1 to Cycle 2
 			mem_wr_enable_q <= mem_wr_enable;
+			stag_phase2_q <= stag_phase2_next; // When clock ticks copy _next to _q
+			if (stag_phase2_next) begin
+				stag_addr_q <= stag_addr_next;
+				stag_tag_q  <= stag_tag_next;
+			end
 		end
 		if (reset) begin
 			mem_rd_enable_q <= 0;
 			mem_rd_tag_q <= TAG_I32;
+			stag_phase2_q <= 0; // If CPU reset make it 0 
 		end
 	end
 
@@ -711,6 +729,10 @@ module nerv #(
 		cycle_trap = 0;
 		cycle_insn = 0;
 		cycle_late_wr = 0;
+		cycle_stag_p2 = 0; // At the start of every cycle, we keep the stag_phase2_next and cycle_stag_p2 signal off 
+		stag_phase2_next = 0; // And only turn on when STAG instruction actually runs
+		stag_addr_next = 32'hx;
+		stag_tag_next = TAG_I32;
 `ifdef NERV_FAULT
 		cycle_dmem_fault = 0;
 `endif
