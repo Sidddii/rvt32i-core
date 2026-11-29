@@ -1039,6 +1039,24 @@ module nerv #(
 						mem_wr_strb = mem_wr_strb << mem_wr_addr[1:0];
 						mem_wr_addr = {mem_wr_addr[31:2], 2'b 00};
 					end
+					5'b 111_00 : begin // STAG instruction, 111_00 -> 111 tells which store function is it? and 00 tells are the last 2 bits of the addi ends in 0?
+
+						if (mem_wr_addr[2] != 1'b0 || is_reserved_tag(rs2_tag)) begin 
+							illinsn = 1; // // Trap if address is not 8 byte aligned or tag is reserved
+
+						end else begin
+							mem_wr_enable = 1; // Turns ON RAM write enable signal to write the data to memory
+							mem_wr_data = rs2_value; // Send the 32 bit number from register rs2
+							mem_wr_strb = 4'b 1111; // Turn ON all 4 byte switches (save all 4 bytes)
+
+							mem_wr_addr = {mem_wr_addr[31:2], 2'b 00};
+
+							stag_phase2_next = 1; // Next cycle is 2nd cycle of STAG
+							stag_addr_next = mem_wr_addr + 32'd 4; // Next cycle, we will write the tag to the next address (address + 4)
+							stag_tag_next = rs2_tag; // Save the 3 bit tag to carry on 2nd cycle
+
+						end
+					end
 					default: illinsn = 1;
 				endcase
 			end
