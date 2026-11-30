@@ -1267,6 +1267,11 @@ module nerv #(
 		end else if (stall) begin
 			// if this is a stall cycle, don't perform any action
 			npc = pc;
+
+		// Next Step (STAG Part 3): Hold PC and write the 1 byte tag to addr + 4 in Cycle 2
+
+
+		
 `ifdef NERV_FAULT
 		end else if (mem_rd_enable_q || mem_wr_enable_q) begin
 			npc = pc;
