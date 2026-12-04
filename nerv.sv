@@ -424,6 +424,17 @@ module nerv #(
 	reg [2:0]  stag_tag_q; // The saved 3-bit tag from the last cycle
 	reg        cycle_stag_p2; // A temporary DND the CPU has during Walk 2 so nothing shuts off the RAM write
 
+	// LTAG PART-1
+	reg [1:0]  ltag_state_next;
+	reg [4:0]  ltag_reg_next;
+	reg [31:0] ltag_addr_next;
+	reg [1:0]  ltag_state_q;
+	reg [4:0]  ltag_reg_q;
+	reg [31:0] ltag_addr_q;
+	reg [31:0] ltag_data_q;
+	reg        cycle_ltag_p2;
+	reg        cycle_ltag_p3;
+
 	// delayed copies of mem_rd (and mem_wr for NERV_FAULTS)
 	always @(posedge clock) begin
 		if (!stall) begin
@@ -437,11 +448,20 @@ module nerv #(
 				stag_addr_q <= stag_addr_next;
 				stag_tag_q  <= stag_tag_next;
 			end
+			ltag_state_q <= ltag_state_next;
+			if (ltag_state_next == 2'd1) begin
+				ltag_reg_q  <= ltag_reg_next;
+				ltag_addr_q <= ltag_addr_next;
+			end
+			if (ltag_state_q == 2'd1) begin
+				ltag_data_q <= dmem_rdata;
+			end
 		end
 		if (reset) begin
 			mem_rd_enable_q <= 0;
 			mem_rd_tag_q <= TAG_I32;
 			stag_phase2_q <= 0; // If CPU reset make it 0 
+			ltag_state_q <= 2'd0;
 		end
 	end
 
@@ -733,6 +753,15 @@ module nerv #(
 		stag_phase2_next = 0; // And only turn on when STAG instruction actually runs
 		stag_addr_next = 32'hx;
 		stag_tag_next = TAG_I32;
+
+		// LTAG PART-1
+		cycle_ltag_p2 = 0;
+		cycle_ltag_p3 = 0;
+		ltag_state_next = 2'd0;
+		ltag_reg_next = 5'hx;
+		ltag_addr_next = 32'hx;
+
+
 `ifdef NERV_FAULT
 		cycle_dmem_fault = 0;
 `endif
