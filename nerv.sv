@@ -1010,6 +1010,17 @@ module nerv #(
 					5'b 100_zz /* LBU */: begin mem_rd_tag = TAG_U8;  end
 					5'b 101_z0 /* LHU */: begin mem_rd_tag = TAG_U16; end
 					5'b 110_00 /* LWU */: begin mem_rd_tag = TAG_U32; end
+
+					5'b 111_00 : begin // LTAG Beginning 
+						if (mem_rd_addr[2] != 1'b0) begin
+							illinsn = 1;
+						end else begin
+							ltag_state_next = 2'd1;
+							ltag_reg_next   = insn_rd;
+							ltag_addr_next  = {mem_rd_addr[31:2], 2'b 00} + 32'd 4;
+						end
+					end
+					
 					default: illinsn = 1;
 				endcase
 				if (!illinsn) begin
