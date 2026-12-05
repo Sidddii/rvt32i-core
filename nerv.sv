@@ -1314,6 +1314,34 @@ module nerv #(
 			mem_wr_addr = stag_addr_q;
 			mem_wr_data = {24'b0, 5'b0, stag_tag_q};
 			mem_wr_strb = 4'b 0001;
+
+		end else if (ltag_state_q == 2'd1) begin
+			npc = pc;
+			cycle_ltag_p2 = 1;
+			mem_rd_enable = 1;
+			mem_rd_addr = ltag_addr_q;
+			ltag_state_next = 2'd2;
+
+
+		end else if (ltag_state_q == 2'd2) begin
+			if (dmem_rdata[7:3] != 5'b0 || is_reserved_tag(dmem_rdata[2:0])) begin
+				cycle_trap = 1;
+				csr_mepc_next[31:2] = pc[31:2];
+				npc = csr_mtvec_value & ~3;
+				csr_mcause_next = MCAUSE_INVALID_INSTRUCTION;
+				csr_mcause_wdata = csr_mcause_next;
+				csr_mstatus_next[7] = csr_mstatus_value[3];
+				csr_mstatus_next[3] = 0;
+			end else begin
+				npc = pc;
+				cycle_ltag_p3 = 1;
+				wr_rd = ltag_reg_q;
+				next_rd = ltag_data_q;
+				wr_tag = dmem_rdata[2:0];
+				next_tag = dmem_rdata[2:0];
+			end
+
+
 `ifdef NERV_FAULT
 		end else if (mem_rd_enable_q || mem_wr_enable_q) begin
 			npc = pc;
@@ -1373,9 +1401,12 @@ module nerv #(
 		end
 
 		if (!cycle_insn) begin
-			next_wr = cycle_late_wr && mem_rd_enable_q;
-			mem_rd_enable = 0;
+			next_wr = (cycle_late_wr && mem_rd_enable_q) || cycle_ltag_p3;
+			if (!cycle_ltag_p2)
+				mem_rd_enable = 0;
 			stag_phase2_next = 0;
+			if (!cycle_ltag_p2)
+				ltag_state_next = 2'd0;
 			if (!cycle_stag_p2)
 				mem_wr_enable = 0;
 		end
