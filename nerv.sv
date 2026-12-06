@@ -416,14 +416,18 @@ module nerv #(
 	// _next: what we write on a note today
 	// _q what we read back from the saved note tmrw
 
-	reg        stag_phase2_next; // Do we need walk 2 on the next clock tick?
-	reg [31:0] stag_addr_next; // Here we write down which RAM addi to put the sticker on Walk 2
-	reg [2:0]  stag_tag_next; // Here we write down which 3-bit tag to put the sticker on Walk 2
-	reg        stag_phase2_q; // If this is 1, CPU knows Right now is Walk 2
-	reg [31:0] stag_addr_q; // The saved RAM address from the last cycle
-	reg [2:0]  stag_tag_q; // The saved 3-bit tag from the last cycle
-	reg        cycle_stag_p2; // A temporary DND the CPU has during Walk 2 so nothing shuts off the RAM write
 
+	reg        stag_phase2_next; // Outbox: Do we need Cycle 2? (1 = yes, 0 = no)
+	reg [31:0] stag_addr_next; // Outbox: the addr + 4 address for Cycle 2
+	reg [2:0]  stag_tag_next; // Outbox: the 3 bit tag for Cycle 2
+
+	reg        stag_phase2_q; // Inbox: saved flag from Cycle 1
+	reg [31:0] stag_addr_q; // Inbox: saved addr + 4 from Cycle 1
+	reg [2:0]  stag_tag_q; // Inbox: saved 3-bit tag from Cycle 1
+
+	reg        cycle_stag_p2;// Badge: STAG Cycle 2 is running right now
+
+  
 	// LTAG PART-1
 	reg [1:0]  ltag_state_next;
 	reg [4:0]  ltag_reg_next;
@@ -443,10 +447,12 @@ module nerv #(
 			mem_rd_func_q <= mem_rd_func; // 2 Cycle Memory Tag Pipeline 
 			mem_rd_tag_q <= mem_rd_tag; // Fixes the 2 cycle load problem. Latches the tag from Cycle 1 to Cycle 2
 			mem_wr_enable_q <= mem_wr_enable;
-			stag_phase2_q <= stag_phase2_next; // When clock ticks copy _next to _q
-			if (stag_phase2_next) begin
-				stag_addr_q <= stag_addr_next;
-				stag_tag_q  <= stag_tag_next;
+			stag_phase2_q <= stag_phase2_next; // Copy Outbox flag into Inbox
+
+			if (stag_phase2_next) begin // Only if STAG Cycle 2 was requested -> do next
+
+				stag_addr_q <= stag_addr_next; // Save addr + 4 into Inbox
+				stag_tag_q  <= stag_tag_next; // Save 3 bit tag into Inbox
 			end
 			ltag_state_q <= ltag_state_next;
 			if (ltag_state_next == 2'd1) begin
@@ -460,7 +466,9 @@ module nerv #(
 		if (reset) begin
 			mem_rd_enable_q <= 0;
 			mem_rd_tag_q <= TAG_I32;
-			stag_phase2_q <= 0; // If CPU reset make it 0 
+
+			stag_phase2_q <= 0; // Start OFF when CPU turns on
+
 			ltag_state_q <= 2'd0;
 		end
 	end
@@ -750,7 +758,7 @@ module nerv #(
 		cycle_insn = 0;
 		cycle_late_wr = 0;
 		cycle_stag_p2 = 0; // At the start of every cycle, we keep the stag_phase2_next and cycle_stag_p2 signal off 
-		stag_phase2_next = 0; // And only turn on when STAG instruction actually runs
+		stag_phase2_next = 0; // And only turn on when STAG instruction actually runs so normal instruction like ADD never trigger STAG
 		stag_addr_next = 32'hx;
 		stag_tag_next = TAG_I32;
 
@@ -1090,18 +1098,19 @@ module nerv #(
 					5'b 111_00 : begin // STAG instruction, 111_00 -> 111 tells which store function is it? and 00 tells are the last 2 bits of the addi ends in 0?
 
 						if (mem_wr_addr[2] != 1'b0 || is_reserved_tag(rs2_tag)) begin 
-							illinsn = 1; // // Trap if address is not 8 byte aligned or tag is reserved
+							illinsn = 1; // Trap if address is not 8 byte aligned or tag is reserved
 
 						end else begin
+
 							mem_wr_enable = 1; // Turns ON RAM write enable signal to write the data to memory
-							mem_wr_data = rs2_value; // Send the 32 bit number from register rs2
+							mem_wr_data = rs2_value; // Send the 32 bit number to RAM
 							mem_wr_strb = 4'b 1111; // Turn ON all 4 byte switches (save all 4 bytes)
 
-							mem_wr_addr = {mem_wr_addr[31:2], 2'b 00};
+							mem_wr_addr = {mem_wr_addr[31:2], 2'b 00}; // Align the address to 4 bytes (32 bits) by setting the last 2 bits to 00
 
-							stag_phase2_next = 1; // Next cycle is 2nd cycle of STAG
-							stag_addr_next = mem_wr_addr + 32'd 4; // Next cycle, we will write the tag to the next address (address + 4)
-							stag_tag_next = rs2_tag; // Save the 3 bit tag to carry on 2nd cycle
+							stag_phase2_next = 1; // Put run Cycle 2 into Outbox
+							stag_addr_next = mem_wr_addr + 32'd 4; // Put addr + 4 (Row 2) into Outbox
+							stag_tag_next = rs2_tag; // Put 3 bit tag into Outbox
 
 						end
 					end
@@ -1313,13 +1322,19 @@ module nerv #(
 		end else if (stall) begin
 			// if this is a stall cycle, don't perform any action
 			npc = pc;
-		end else if (stag_phase2_q) begin
-			npc = pc;
-			cycle_stag_p2 = 1;
-			mem_wr_enable = 1;
-			mem_wr_addr = stag_addr_q;
-			mem_wr_data = {24'b0, 5'b0, stag_tag_q};
-			mem_wr_strb = 4'b 0001;
+		end else if (stag_phase2_q) begin // Inbox says: Do Cycle 2 right now
+
+			npc = pc;  // Pause PC for 1 tick (freezes the PC for 1 clock tick while Cycle 2 writes the tag told by Gemini)
+
+			cycle_stag_p2 = 1; // Turn ON Cycle 2 active badge
+			mem_wr_enable = 1; // Turn ON RAM write
+
+			mem_wr_addr = stag_addr_q; // Point RAM to addr + 4 (Row 2)
+
+			mem_wr_data = {24'b0, 5'b0, stag_tag_q}; // Pack 3 bit tag into 1 byte (00000_tag)
+			mem_wr_strb = 4'b 0001; // Write ONLY Byte 0 of Row 2
+
+  
 
 		end else if (ltag_state_q == 2'd1) begin
 			npc = pc;
@@ -1410,11 +1425,12 @@ module nerv #(
 			next_wr = (cycle_late_wr && mem_rd_enable_q) || cycle_ltag_p3;
 			if (!cycle_ltag_p2)
 				mem_rd_enable = 0;
-			stag_phase2_next = 0;
+
+			stag_phase2_next = 0; // Cancel Cycle 2 if Cycle 1 trapped (Learned this part through Gemini)
 			if (!cycle_ltag_p2)
 				ltag_state_next = 2'd0;
 			if (!cycle_stag_p2)
-				mem_wr_enable = 0;
+				mem_wr_enable = 0; // Don't shut off RAM write during Cycle 2
 		end
 	end
 
