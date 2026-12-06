@@ -429,15 +429,22 @@ module nerv #(
 
   
 	// LTAG PART-1
+	// Outbox: next step (0=off, 1=Cycle 2, 2=Cycle 3)
 	reg [1:0]  ltag_state_next;
-	reg [4:0]  ltag_reg_next;
-	reg [31:0] ltag_addr_next;
-	reg [1:0]  ltag_state_q;
-	reg [4:0]  ltag_reg_q;
-	reg [31:0] ltag_addr_q;
-	reg [31:0] ltag_data_q;
-	reg        cycle_ltag_p2;
-	reg        cycle_ltag_p3;
+
+	reg [4:0]  ltag_reg_next; // Outbox: destination register rd
+	reg [31:0] ltag_addr_next; // Outbox: addr + 4 (where the tag byte lives)
+
+	reg [1:0]  ltag_state_q; // Inbox:  current step (0, 1, or 2)
+	reg [4:0]  ltag_reg_q; // Inbox:  saved destination register rd
+	reg [31:0] ltag_addr_q; // Inbox:  saved addr + 4
+
+	reg [31:0] ltag_data_q; // Holding box: catches 32 bit number in Cycle 2
+
+	reg        cycle_ltag_p2; // Badge -> LTAG Cycle 2 is running right now
+	reg        cycle_ltag_p3; // Badge -> LTAG Cycle 3 write back is running
+
+  
 
 	// delayed copies of mem_rd (and mem_wr for NERV_FAULTS)
 	always @(posedge clock) begin
@@ -454,22 +461,30 @@ module nerv #(
 				stag_addr_q <= stag_addr_next; // Save addr + 4 into Inbox
 				stag_tag_q  <= stag_tag_next; // Save 3 bit tag into Inbox
 			end
-			ltag_state_q <= ltag_state_next;
-			if (ltag_state_next == 2'd1) begin
-				ltag_reg_q  <= ltag_reg_next;
-				ltag_addr_q <= ltag_addr_next;
+
+			ltag_state_q <= ltag_state_next; // Advance step (0 -> 1 -> 2 -> 0)
+
+			if (ltag_state_next == 2'd1) begin // When LTAG starts (Cycle 1 -> 2)
+
+				ltag_reg_q  <= ltag_reg_next; // Save rd into Inbox
+				ltag_addr_q <= ltag_addr_next; // Save addr + 4 into Inbox
 			end
-			if (ltag_state_q == 2'd1) begin
-				ltag_data_q <= dmem_rdata;
+
+			if (ltag_state_q == 2'd1) begin // At end of Cycle 2
+				ltag_data_q <= dmem_rdata; // Catch 32 bit number off RAM wire
 			end
+
 		end
+
 		if (reset) begin
 			mem_rd_enable_q <= 0;
 			mem_rd_tag_q <= TAG_I32;
 
 			stag_phase2_q <= 0; // Start OFF when CPU turns on
 
-			ltag_state_q <= 2'd0;
+			ltag_state_q <= 2'd0; // Start OFF when CPU turns on
+
+  
 		end
 	end
 
@@ -1027,20 +1042,24 @@ module nerv #(
 					5'b 101_z0 /* LHU */: begin mem_rd_tag = TAG_U16; end
 					5'b 110_00 /* LWU */: begin mem_rd_tag = TAG_U32; end
 
-					5'b 111_00 : begin // LTAG Beginning 
-						if (mem_rd_addr[2] != 1'b0) begin
+					5'b 111_00 : begin // LTAG Beginning (funct3=111) + addr ends in 00
+
+						if (mem_rd_addr[2] != 1'b0) begin // Trap if not multiple of 8 (000)
 							illinsn = 1;
+
 						end else begin
-							ltag_state_next = 2'd1;
-							ltag_reg_next   = insn_rd;
-							ltag_addr_next  = {mem_rd_addr[31:2], 2'b 00} + 32'd 4;
+							ltag_state_next = 2'd1; // Schedule Cycle 2
+
+							ltag_reg_next   = insn_rd; // Save destination register rd
+							 
+							ltag_addr_next  = {mem_rd_addr[31:2], 2'b 00} + 32'd 4; // Save addr + 4 (Row 2)
 						end
 					end
 					
 					default: illinsn = 1;
 				endcase
 				if (!illinsn) begin
-					mem_rd_enable = 1;
+					mem_rd_enable = 1; // Turns ON RAM read enable signal to read the data from memory
 					mem_rd_reg = insn_rd;
 					mem_rd_func = {mem_rd_addr[1:0], insn_funct3};
 					mem_rd_addr = {mem_rd_addr[31:2], 2'b 00};
@@ -1335,30 +1354,35 @@ module nerv #(
 			mem_wr_strb = 4'b 0001; // Write ONLY Byte 0 of Row 2
 
   
+		// PART -3 LTAG
+		end else if (ltag_state_q == 2'd1) begin // Cycle 2: number arrived (caught by ltag_data_q)
+			npc = pc; // Pause PC for 1 cycle
 
-		end else if (ltag_state_q == 2'd1) begin
-			npc = pc;
-			cycle_ltag_p2 = 1;
-			mem_rd_enable = 1;
-			mem_rd_addr = ltag_addr_q;
-			ltag_state_next = 2'd2;
+			cycle_ltag_p2 = 1; // Turns ON Cycle 2 active badge
+			mem_rd_enable = 1; // Turns ON RAM read
+
+			mem_rd_addr = ltag_addr_q; // Ask RAM for Row 2 (addr + 4 = tag byte)
+			ltag_state_next = 2'd2; // Schedule Cycle 3
 
 
-		end else if (ltag_state_q == 2'd2) begin
+		end else if (ltag_state_q == 2'd2) begin // Cycle 3: tag byte just arrived in dmem_rdata[7:0]
 			if (dmem_rdata[7:3] != 5'b0 || is_reserved_tag(dmem_rdata[2:0])) begin
-				cycle_trap = 1;
+				cycle_trap = 1; // TRAP if upper 5 bits != 0 OR tag is 011/111
+
 				csr_mepc_next[31:2] = pc[31:2];
 				npc = csr_mtvec_value & ~3;
 				csr_mcause_next = MCAUSE_INVALID_INSTRUCTION;
 				csr_mcause_wdata = csr_mcause_next;
 				csr_mstatus_next[7] = csr_mstatus_value[3];
 				csr_mstatus_next[3] = 0;
+
 			end else begin
-				npc = pc;
-				cycle_ltag_p3 = 1;
-				wr_rd = ltag_reg_q;
-				next_rd = ltag_data_q;
-				wr_tag = dmem_rdata[2:0];
+				npc = pc; // Pause PC one last tick
+
+				cycle_ltag_p3 = 1;  // Turn ON writeback badge
+				wr_rd = ltag_reg_q;  // Destination register rd
+				next_rd = ltag_data_q; // Write our caught 32 bit number
+				wr_tag = dmem_rdata[2:0];  // Restore the 3 bit tag
 				next_tag = dmem_rdata[2:0];
 			end
 
@@ -1422,13 +1446,13 @@ module nerv #(
 		end
 
 		if (!cycle_insn) begin
-			next_wr = (cycle_late_wr && mem_rd_enable_q) || cycle_ltag_p3;
+			next_wr = (cycle_late_wr && mem_rd_enable_q) || cycle_ltag_p3; // Enable reg write in LTAG Cycle 3
 			if (!cycle_ltag_p2)
-				mem_rd_enable = 0;
+				mem_rd_enable = 0; // Keep RAM read alive in LTAG Cycle 2
 
 			stag_phase2_next = 0; // Cancel Cycle 2 if Cycle 1 trapped (Learned this part through Gemini)
 			if (!cycle_ltag_p2)
-				ltag_state_next = 2'd0;
+				ltag_state_next = 2'd0; // Keep state = 2 alive in LTAG Cycle 2
 			if (!cycle_stag_p2)
 				mem_wr_enable = 0; // Don't shut off RAM write during Cycle 2
 		end
