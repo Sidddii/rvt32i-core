@@ -989,10 +989,18 @@ module nerv #(
 				case (insn_funct3)
 					3'b 000 /* BEQ  */: begin if (rs1_value == rs2_value) npc = pc + imm_b_sext; end
 					3'b 001 /* BNE  */: begin if (rs1_value != rs2_value) npc = pc + imm_b_sext; end
-					3'b 100 /* BLT  */: begin if ($signed(rs1_value) < $signed(rs2_value)) npc = pc + imm_b_sext; end
-					3'b 101 /* BGE  */: begin if ($signed(rs1_value) >= $signed(rs2_value)) npc = pc + imm_b_sext; end
-					3'b 110 /* BLTU */: begin if (rs1_value < rs2_value) npc = pc + imm_b_sext; end
-					3'b 111 /* BGEU */: begin if (rs1_value >= rs2_value) npc = pc + imm_b_sext; end
+					3'b 100 /* BLT  */,
+					3'b 110 /* BLTU (compat) */: begin
+						if (is_reserved_tag(rs1_tag) || is_reserved_tag(rs2_tag)) illinsn = 1;
+						else if ((tag_promote(rs1_tag, rs2_tag) == TAG_U32) ? (rs1_value < rs2_value) : ($signed(rs1_value) < $signed(rs2_value)))
+							npc = pc + imm_b_sext;
+					end
+					3'b 101 /* BGE  */,
+					3'b 111 /* BGEU (compat) */: begin
+						if (is_reserved_tag(rs1_tag) || is_reserved_tag(rs2_tag)) illinsn = 1;
+						else if ((tag_promote(rs1_tag, rs2_tag) == TAG_U32) ? (rs1_value >= rs2_value) : ($signed(rs1_value) >= $signed(rs2_value)))
+							npc = pc + imm_b_sext;
+					end
 					default: illinsn = 1;
 				endcase
 				if (npc & 32'b 11) begin
@@ -1120,9 +1128,9 @@ module nerv #(
 
 						next_wr = 1; 
 
-						// Tag bit 2 check: if rs1 is signed (bit 2 is 1) do signed comparison, else unsigned comparison
-						// SLTIU kept for compatibility if compiler emits it (NEED TO LOOK FURTHER IN THIS)
-						next_rd = rs1_tag[2] ? ($signed(rs1_value) < $signed(imm_i_sext)) : (rs1_value < imm_i_sext);
+						// Tag check: only unsigned comparison if rs1 is u32, else signed comparison (C integer promotion)
+						// SLTIU kept for compatibility if compiler emits it
+						next_rd = (rs1_tag == TAG_U32) ? (rs1_value < imm_i_sext) : ($signed(rs1_value) < $signed(imm_i_sext));
 						 
 						wr_tag = TAG_I32; // output tag is always I32 for comparison instructions
 					end
@@ -1195,10 +1203,8 @@ module nerv #(
 
 						next_wr = 1; 
 
-						// If either tag is unsigned (bit 2 is 0) we do unsigned comparison (<)
-						// If both are signed we do signed comparison ($signed < $signed)
-
-						next_rd = (!rs1_tag[2] || !rs2_tag[2]) ? (rs1_value < rs2_value) : ($signed(rs1_value) < $signed(rs2_value)); 
+						// Only do unsigned comparison (<) if either tag promotes to u32, else signed comparison
+						next_rd = (tag_promote(rs1_tag, rs2_tag) == TAG_U32) ? (rs1_value < rs2_value) : ($signed(rs1_value) < $signed(rs2_value)); 
 
 						wr_tag = TAG_I32; // Final tag is I32 since the result of a comparison is always a 32-bit integer (0 or 1)
 					end
