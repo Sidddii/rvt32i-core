@@ -32,6 +32,18 @@ main:
     li   x7, 10
     sw   x7, 20(x5)
 
+    li   x7, 0x80000000     # INT32_MIN (-2147483648 as i32, 2147483648 as u32)
+    sw   x7, 24(x5)
+
+    li   x7, 0x7FFFFFFF     # INT32_MAX (+2147483647)
+    sw   x7, 28(x5)
+
+    li   x7, 0x00008080     # byte 0 = 0x80 (-128 as i8, 128 as u8), half 0 = 0x8080
+    sw   x7, 32(x5)
+
+    li   x7, 0x00008000     # half 0 = 0x8000 (-32768 as i16, 32768 as u16)
+    sw   x7, 36(x5)
+
     # load values with their tags
     lbu  x10, 0(x5)         # 200 (u8)
     lb   x11, 0(x5)         # -56 (i8)
@@ -172,6 +184,44 @@ bge5_t:
     li   x20, 1
 bge5_d:
     sw   x20, 96(x6)
+
+    # --- Extra boundary edge cases ---
+    lw   x21, 24(x5)        # INT32_MIN (i32)
+    lw   x22, 28(x5)        # INT32_MAX (i32)
+    lwu  23,  24, 5         # 0x80000000 (u32 = +2.14B)
+
+    slt  x20, x21, x22      # i32(INT_MIN) < i32(INT_MAX) -> 1
+    sw   x20, 100(x6)
+
+    slt  x20, x23, x22      # u32(0x80000000) < i32(0x7FFFFFFF) -> 0 (unsigned!)
+    sw   x20, 104(x6)
+
+    slt  x20, x0, x23       # x0(0, i32) < u32(0x80000000) -> 1
+    sw   x20, 108(x6)
+
+    slt  x20, x23, x0       # u32(0x80000000) < x0(0, i32) -> 0
+    sw   x20, 112(x6)
+
+    lb   x24, 32(x5)        # i8(-128)
+    lbu  x25, 32(x5)        # u8(128)
+    slt  x20, x24, x25      # i8(-128) < u8(128) -> 1
+    sw   x20, 116(x6)
+
+    lh   x26, 36(x5)        # i16(-32768)
+    lhu  x27, 36(x5)        # u16(32768)
+    slt  x20, x26, x27      # i16(-32768) < u16(32768) -> 1
+    sw   x20, 120(x6)
+
+    slt  x20, x10, x19      # u8(200) < u32(200) -> 0 (equal across different tags)
+    sw   x20, 124(x6)
+
+    li   x20, 0
+    bge  x10, x19, bge6_t   # u8(200) >= u32(200) -> 1 (equal across different tags)
+    j    bge6_d
+bge6_t:
+    li   x20, 1
+bge6_d:
+    sw   x20, 128(x6)
 
     # done flag
     li   x7, 0x02000000

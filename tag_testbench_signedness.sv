@@ -176,6 +176,16 @@ always @(posedge clock) begin
         check_result("BGE u32(4B) >= i32(-1)",      16'h205C, 32'd0);
         check_result("BGE u8(200) >= u8(200)",      16'h2060, 32'd1);
 
+        // Boundary edge cases
+        check_result("SLT i32(INT_MIN) < i32(MAX)", 16'h2064, 32'd1);
+        check_result("SLT u32(0x80000000) < MAX",   16'h2068, 32'd0);
+        check_result("SLT x0 < u32(0x80000000)",    16'h206C, 32'd1);
+        check_result("SLT u32(0x80000000) < x0",    16'h2070, 32'd0);
+        check_result("SLT i8(-128) < u8(128)",      16'h2074, 32'd1);
+        check_result("SLT i16(-32768) < u16(32768)",16'h2078, 32'd1);
+        check_result("SLT u8(200) < u32(200)",      16'h207C, 32'd0);
+        check_result("BGE u8(200) >= u32(200)",     16'h2080, 32'd1);
+
         // Tag checks
         check_tag("SLT result tag (x28)",  dut.dbg_tag_x28, TAG_I32);
         check_tag("SLTI result tag (x29)", dut.dbg_tag_x29, TAG_I32);
