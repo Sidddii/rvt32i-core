@@ -1052,7 +1052,7 @@ module nerv #(
 
 							ltag_reg_next   = insn_rd; // Save destination register rd
 							 
-							ltag_addr_next  = {mem_rd_addr[31:2], 2'b 00} + 32'd 4; // Save addr + 4 (Row 2)
+							ltag_addr_next  = {mem_rd_addr[31:3], 3'b 100}; // Save addr + 4 (Row 2) without a 32 bit adder since addr[2:0] is 000
 						end
 					end
 					
@@ -1128,7 +1128,7 @@ module nerv #(
 							mem_wr_addr = {mem_wr_addr[31:2], 2'b 00}; // Align the address to 4 bytes (32 bits) by setting the last 2 bits to 00
 
 							stag_phase2_next = 1; // Put run Cycle 2 into Outbox
-							stag_addr_next = mem_wr_addr + 32'd 4; // Put addr + 4 (Row 2) into Outbox
+							stag_addr_next = {mem_wr_addr[31:3], 3'b 100}; // Put addr + 4 (Row 2) into Outbox without a 32 bit adder since addr[2:0] is 000
 							stag_tag_next = rs2_tag; // Put 3 bit tag into Outbox
 
 						end
