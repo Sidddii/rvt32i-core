@@ -83,6 +83,19 @@ test_fibonacci.hex: test_fibonacci.elf
 test_fibonacci_bin: tag_testbench_fibonacci.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 	iverilog -g2012 -o test_fibonacci_bin -D NERV_DBGREGS tag_testbench_fibonacci.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 
+# Signedness comparison and branch test
+test_signedness: test_signedness.hex tag_testbench_signedness_bin
+	vvp -N tag_testbench_signedness_bin
+
+test_signedness.elf: test_signedness.s
+	$(TOOLCHAIN_PREFIX)gcc -march=$(RISCV_ARCH) -mabi=ilp32 -nostdlib -Ttext=0x0 -o $@ $^
+
+test_signedness.hex: test_signedness.elf
+	$(TOOLCHAIN_PREFIX)objcopy -O verilog $< $@
+
+tag_testbench_signedness_bin: tag_testbench_signedness.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+	iverilog -g2012 -o tag_testbench_signedness_bin -D NERV_DBGREGS tag_testbench_signedness.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+
 
 checks:
 	python3 ../../checks/genchecks.py
@@ -105,4 +118,5 @@ clean:
 	rm -rf test_stores.elf test_stores.hex tag_testbench_stores_bin
 	rm -rf test_memcpy.elf test_memcpy.hex test_memcpy_bin
 	rm -rf test_fibonacci.elf test_fibonacci.hex test_fibonacci_bin
+	rm -rf test_signedness.elf test_signedness.hex tag_testbench_signedness_bin
 	rm -rf disasm.o disasm.s checks/ cexdata/
