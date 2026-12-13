@@ -96,6 +96,32 @@ test_signedness.hex: test_signedness.elf
 tag_testbench_signedness_bin: tag_testbench_signedness.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 	iverilog -g2012 -o tag_testbench_signedness_bin -D NERV_DBGREGS tag_testbench_signedness.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 
+# STAG (Store Tag) test
+test_stag: test_stag.hex tag_testbench_stag_bin
+	vvp -N tag_testbench_stag_bin
+
+test_stag.elf: test_stag.s
+	$(TOOLCHAIN_PREFIX)gcc -march=$(RISCV_ARCH) -mabi=ilp32 -nostdlib -Ttext=0x0 -o $@ $^
+
+test_stag.hex: test_stag.elf
+	$(TOOLCHAIN_PREFIX)objcopy -O verilog $< $@
+
+tag_testbench_stag_bin: tag_testbench_stag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+	iverilog -g2012 -o tag_testbench_stag_bin -D NERV_DBGREGS tag_testbench_stag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+
+# LTAG (Load Tag) test
+test_ltag: test_ltag.hex tag_testbench_ltag_bin
+	vvp -N tag_testbench_ltag_bin
+
+test_ltag.elf: test_ltag.s
+	$(TOOLCHAIN_PREFIX)gcc -march=$(RISCV_ARCH) -mabi=ilp32 -nostdlib -Ttext=0x0 -o $@ $^
+
+test_ltag.hex: test_ltag.elf
+	$(TOOLCHAIN_PREFIX)objcopy -O verilog $< $@
+
+tag_testbench_ltag_bin: tag_testbench_ltag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+	iverilog -g2012 -o tag_testbench_ltag_bin -D NERV_DBGREGS tag_testbench_ltag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+
 
 checks:
 	python3 ../../checks/genchecks.py
@@ -119,4 +145,6 @@ clean:
 	rm -rf test_memcpy.elf test_memcpy.hex test_memcpy_bin
 	rm -rf test_fibonacci.elf test_fibonacci.hex test_fibonacci_bin
 	rm -rf test_signedness.elf test_signedness.hex tag_testbench_signedness_bin
+	rm -rf test_stag.elf test_stag.hex tag_testbench_stag_bin
+	rm -rf test_ltag.elf test_ltag.hex tag_testbench_ltag_bin
 	rm -rf disasm.o disasm.s checks/ cexdata/
