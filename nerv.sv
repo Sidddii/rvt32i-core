@@ -518,8 +518,9 @@ module nerv #(
 	wire [4:0] insn_rd;
 	wire [6:0] insn_opcode;
 
-	// rs1 and rs2 are source for the instruction
-	wire [31:0] rs1_value = !insn_rs1 ? 0 : regfile[insn_rs1]; // THis is how rs1_value and rs2_value are assigned.
+	// rs1 and rs2 are source for the instruction 
+	wire [4:0]  rf_raddr1 = (insn_opcode == 7'b 11_110_11) ? insn_rd : insn_rs1;
+	wire [31:0] rs1_value = !rf_raddr1 ? 0 : regfile[rf_raddr1]; // THis is how rs1_value and rs2_value are assigned
 	wire [31:0] rs2_value = !insn_rs2 ? 0 : regfile[insn_rs2];
 
 	// Tag wires (Signals connecting registers to the tag pipeline) 
@@ -1175,7 +1176,10 @@ module nerv #(
 						// Tag bit 2 selects: 1 = Signed, 0 = Unsigned
 						// If rs1_tag[2] is 1 (signed) = does arithmetic shift, which keeps negative numbers negative by copying the sign bit. 
 						// If rs1_tag[2] is 0 (unsigned) = does logical shift, which just fills with zeros
-						next_rd = rs1_tag[2] ? ($signed(rs1_value) >>> insn[24:20]) : (rs1_value >> insn[24:20]); 
+						if (rs1_tag[2])
+							next_rd = $signed(rs1_value) >>> insn[24:20];
+						else
+							next_rd = rs1_value >> insn[24:20];
 						wr_tag = rs1_tag; // output keeps the rs1 tag
 					end
 
@@ -1244,7 +1248,10 @@ module nerv #(
 					10'b 0100000_101 /* SR (compat)  */: begin 
 						next_wr = 1; 
 						// Tag bit 2 selects: 1 = Signed arithmetic, 0 = Unsigned logical
-						next_rd = rs1_tag[2] ? ($signed(rs1_value) >>> rs2_value[4:0]) : (rs1_value >> rs2_value[4:0]); //  Kinda same thing as SRI which we did above, but using rs2 register instead of immediate
+						if (rs1_tag[2])
+							next_rd = $signed(rs1_value) >>> rs2_value[4:0]; // Kinda same thing as SRI which we did above, but using rs2 register instead of immediate
+						else
+							next_rd = rs1_value >> rs2_value[4:0];
 						wr_tag = rs1_tag; // Final tag is the rs1 tag.
 					end
 					10'b 0000000_110 /* OR   */: begin next_wr = 1; next_rd = rs1_value | rs2_value; 
@@ -1329,7 +1336,13 @@ module nerv #(
 			// Cast Instructions Starting 
 			// Instructions: CTUB, CTUH, CTUW, CTSB, CTSH, CTSW
 			OPCODE_CUSTOM_3: begin
-				// TODO: Implement cast decode and execution
+				if (insn[31:15] != 17'b 0 || is_reserved_tag(insn_funct3)) begin
+					illinsn = 1;
+				end else begin
+					next_wr = 1;
+					next_rd = rs1_value;
+					wr_tag  = insn_funct3;
+				end
 			end
 			default: illinsn = 1;
 		endcase
