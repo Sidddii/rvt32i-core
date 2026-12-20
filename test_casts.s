@@ -89,7 +89,7 @@ main:
     # Test 10: Cast i32 -> u8 then polymorphic store ST writes ONLY 1 byte
     li   x5, 0x2000
     li   x7, 0xFFFFFFFF
-    sw   x7, 0(x5)
+    sb   x7, 0(x5)
     li   x20, 0x123456AB
     ctub 20                 # tag becomes u8 (0x000000AB)
     sb   x20, 0(x5)         # polymorphic ST writes 1 byte -> 0xFFFFFFAB
@@ -100,10 +100,10 @@ main:
 
     # Signal stage 0 done (0xAA) and advance stage to 1
     li   x7, 1
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     li   x7, 0x02000000
     li   x8, 0xAA
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
     # Trap 1: non-zero rs1 field [19:15] = 1 -> must trap
     li   x22, 0xCAFEBABE
@@ -114,7 +114,7 @@ trap_test_2:
     # Trap 2: non-zero upper bits [31:20] = 1 (upper17 = 0x20) -> must trap
     li   x23, 0xCAFEBABE
     li   x7, 2
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     cast_raw 0x20, 0, 23
     j    fail_hang
 
@@ -122,7 +122,7 @@ trap_test_3:
     # Trap 3: reserved tag 3'b011 -> must trap
     li   x24, 0xCAFEBABE
     li   x7, 3
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     cast_raw 0, 3, 24
     j    fail_hang
 
@@ -130,14 +130,14 @@ trap_test_4:
     # Trap 4: reserved tag 3'b111 -> must trap
     li   x25, 0xCAFEBABE
     li   x7, 4
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     cast_raw 0, 7, 25
     j    fail_hang
 
 all_done:
     li   x7, 0x02000000
     li   x8, 0xAD
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
 fail_hang:
     j    fail_hang

@@ -36,15 +36,15 @@ main:
 
     # Setup source data in memory using standard SW
     li   x1, 0xFFFFFFFF
-    sw   x1, 0(x4)          # 0x1000: 0xFFFFFFFF (for resetting test words)
+    sb   x1, 0(x4)          # 0x1000: 0xFFFFFFFF (for resetting test words)
     li   x1, 0x12345678
-    sw   x1, 4(x4)          # 0x1004: 0x12345678
+    sb   x1, 4(x4)          # 0x1004: 0x12345678
     li   x1, 0x89ABCDEF
-    sw   x1, 8(x4)          # 0x1008: 0x89ABCDEF
+    sb   x1, 8(x4)          # 0x1008: 0x89ABCDEF
     li   x1, 0xDEADBEEF
-    sw   x1, 12(x4)         # 0x100C: 0xDEADBEEF
+    sb   x1, 12(x4)         # 0x100C: 0xDEADBEEF
     li   x1, 0x44332211
-    sw   x1, 16(x4)         # 0x1010: 0x44332211
+    sb   x1, 16(x4)         # 0x1010: 0x44332211
 
     # Load registers to establish specific tags:
     lbu  x6, 4(x4)          # x6  = 0x00000078, tag TAG_U8  (000)
@@ -57,63 +57,63 @@ main:
     # Test 1: ST u8 at offset 0 (strobe 0001)
     # =============================================================
     lw   x1, 0(x4)          # x1 = 0xFFFFFFFF
-    sw   x1, 0(x5)          # Initialise 0x2000 to 0xFFFFFFFF
+    sb   x1, 0(x5)          # Initialise 0x2000 to 0xFFFFFFFF
     st   x6, 0(x5)          # Store byte 0x78 (TAG_U8)
     lw   x11, 0(x5)         # x11 should be 0xFFFFFF78
 
     # =============================================================
     # Test 2: ST u8 at offset 1 (strobe 0010)
     # =============================================================
-    sw   x1, 4(x5)          # Initialise 0x2004 to 0xFFFFFFFF
+    sb   x1, 4(x5)          # Initialise 0x2004 to 0xFFFFFFFF
     st   x6, 5(x5)          # Store byte 0x78 at 0x2005
     lw   x12, 4(x5)         # x12 should be 0xFFFF78FF
 
     # =============================================================
     # Test 3: ST u8 at offset 2 (strobe 0100)
     # =============================================================
-    sw   x1, 8(x5)          # Initialise 0x2008 to 0xFFFFFFFF
+    sb   x1, 8(x5)          # Initialise 0x2008 to 0xFFFFFFFF
     st   x6, 10(x5)         # Store byte 0x78 at 0x200A
     lw   x13, 8(x5)         # x13 should be 0xFF78FFFF
 
     # =============================================================
     # Test 4: ST u8 at offset 3 (strobe 1000)
     # =============================================================
-    sw   x1, 12(x5)         # Initialise 0x200C to 0xFFFFFFFF
+    sb   x1, 12(x5)         # Initialise 0x200C to 0xFFFFFFFF
     st   x6, 15(x5)         # Store byte 0x78 at 0x200F
     lw   x14, 12(x5)        # x14 should be 0x78FFFFFF
 
     # =============================================================
     # Test 5: ST i8 at offset 0 (strobe 0001, signed byte)
     # =============================================================
-    sw   x1, 16(x5)         # Initialise 0x2010 to 0xFFFFFFFF
+    sb   x1, 16(x5)         # Initialise 0x2010 to 0xFFFFFFFF
     st   x7, 16(x5)         # Store byte 0xEF (TAG_I8)
     lw   x15, 16(x5)        # x15 should be 0xFFFFFFEF
 
     # =============================================================
     # Test 6: ST u16 at offset 0 (strobe 0011)
     # =============================================================
-    sw   x1, 20(x5)         # Initialise 0x2014 to 0xFFFFFFFF
+    sb   x1, 20(x5)         # Initialise 0x2014 to 0xFFFFFFFF
     st   x8, 20(x5)         # Store half 0x5678 (TAG_U16)
     lw   x16, 20(x5)        # x16 should be 0xFFFF5678
 
     # =============================================================
     # Test 7: ST u16 at offset 2 (strobe 1100)
     # =============================================================
-    sw   x1, 24(x5)         # Initialise 0x2018 to 0xFFFFFFFF
+    sb   x1, 24(x5)         # Initialise 0x2018 to 0xFFFFFFFF
     st   x8, 26(x5)         # Store half 0x5678 at 0x201A
     lw   x17, 24(x5)        # x17 should be 0x5678FFFF
 
     # =============================================================
     # Test 8: ST i16 at offset 0 (strobe 0011, signed half)
     # =============================================================
-    sw   x1, 28(x5)         # Initialise 0x201C to 0xFFFFFFFF
+    sb   x1, 28(x5)         # Initialise 0x201C to 0xFFFFFFFF
     st   x9, 28(x5)         # Store half 0xCDEF (TAG_I16)
     lw   x18, 28(x5)        # x18 should be 0xFFFFCDEF
 
     # =============================================================
     # Test 9: ST i32 at offset 0 (strobe 1111)
     # =============================================================
-    sw   x1, 32(x5)         # Initialise 0x2020 to 0xFFFFFFFF
+    sb   x1, 32(x5)         # Initialise 0x2020 to 0xFFFFFFFF
     st   x10, 32(x5)        # Store word 0x12345678 (TAG_I32)
     lw   x19, 32(x5)        # x19 should be 0x12345678
 
@@ -121,7 +121,7 @@ main:
     # Test 10: ST x0 (hardcoded TAG_I32 zeroing)
     # =============================================================
     lw   x1, 12(x4)         # x1 = 0xDEADBEEF
-    sw   x1, 36(x5)         # Initialise 0x2024 to 0xDEADBEEF
+    sb   x1, 36(x5)         # Initialise 0x2024 to 0xDEADBEEF
     st   x0, 36(x5)         # Store x0 (TAG_I32)
     lw   x20, 36(x5)        # x20 should be 0x00000000
 
@@ -146,7 +146,7 @@ main:
     # =============================================================
     # Test 16: Sequential Byte-by-Byte Assembly into a Single Word
     # =============================================================
-    sw   x0, 60(x5)         # Clear word at 0x203C to 0x00000000
+    sb   x0, 60(x5)         # Clear word at 0x203C to 0x00000000
     lbu  x1, 16(x4)         # 0x11
     lbu  x2, 17(x4)         # 0x22
     lbu  x3, 18(x4)         # 0x33
@@ -162,7 +162,7 @@ main:
     # =============================================================
     li   x28, 0x02000000
     li   x29, 0xAA
-    sw   x29, 0(x28)
+    sb   x29, 0(x28)
 
 hang:
     j    hang

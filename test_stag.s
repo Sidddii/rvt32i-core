@@ -18,16 +18,16 @@ main:
 
     # put test values into memory first
     li   x7, 0x000000C8     # 200 as u8, -56 as i8
-    sw   x7, 0(x5)
+    sb   x7, 0(x5)
 
     li   x7, 0x0000EA60     # 60000 as u16, -5536 as i16
-    sw   x7, 4(x5)
+    sb   x7, 4(x5)
 
     li   x7, 0x89ABCDEF     # u32 test value
-    sw   x7, 8(x5)
+    sb   x7, 8(x5)
 
     li   x7, 0x12345678     # i32 test value
-    sw   x7, 12(x5)
+    sb   x7, 12(x5)
 
     # fill 0x2000..0x2057 with 0xDEADBEEF so we can see STAG only touches byte 4
     # and leaves the 3 padding bytes alone
@@ -36,7 +36,7 @@ main:
     li   x9, 88
 fill_loop:
     add  x20, x6, x8
-    sw   x7, 0(x20)
+    sb   x7, 0(x20)
     addi x8, x8, 4
     blt  x8, x9, fill_loop
 
@@ -68,7 +68,7 @@ fill_loop:
     # done with valid STAG tests
     li   x7, 0x02000000
     li   x8, 0xAA
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
     # try misaligned STAG at 0x204C (not multiple of 8) -> should trap
     stag 10, 76, 6

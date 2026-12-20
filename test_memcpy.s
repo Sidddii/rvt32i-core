@@ -25,7 +25,7 @@ main:
     # Signal completion: write 0xAA to 0x02000000
     li   t0, 0x02000000
     li   t1, 0xAA
-    sw   t1, 0(t0)
+    sb   t1, 0(t0)
 
 hang:
     j    hang

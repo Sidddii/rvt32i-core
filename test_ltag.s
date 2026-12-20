@@ -35,13 +35,13 @@ main:
     li   x6, 0x2000
 
     li   x7, 0x000000C8     # 200 as u8, -56 as i8
-    sw   x7, 0(x5)
+    sb   x7, 0(x5)
     li   x7, 0x0000EA60     # 60000 as u16, -5536 as i16
-    sw   x7, 4(x5)
+    sb   x7, 4(x5)
     li   x7, 0x89ABCDEF
-    sw   x7, 8(x5)
+    sb   x7, 8(x5)
     li   x7, 0x12345678
-    sw   x7, 12(x5)
+    sb   x7, 12(x5)
 
     lbu  x10, 0(x5)         # u8
     lb   x11, 0(x5)         # i8
@@ -76,14 +76,14 @@ main:
 
     # test loading uncanonicalized RAM data + garbage padding bytes 5..7
     li   x7, 0x123456FE
-    sw   x7, 48(x6)
+    sb   x7, 48(x6)
     li   x7, 0xAABBCC04     # byte 4 = i8 (004), padding = 0xAABBCC
-    sw   x7, 52(x6)
+    sb   x7, 52(x6)
 
     li   x7, 0x123456FE
-    sw   x7, 56(x6)
+    sb   x7, 56(x6)
     li   x7, 0x55667700     # byte 4 = u8 (000), padding = 0x556677
-    sw   x7, 60(x6)
+    sb   x7, 60(x6)
 
     ltag 16, 48, 6          # should become 0xFFFFFFFE (i8)
     ltag 17, 56, 6          # should become 0x000000FE (u8)
@@ -100,16 +100,16 @@ main:
 
     # verify restored u8 tag on x22 works immediately in polymorphic store (ST)
     li   x7, 0xFFFFFFFF
-    sw   x7, 104(x6)        # pre-fill 0x2068 with 0xFFFFFFFF
+    sb   x7, 104(x6)        # pre-fill 0x2068 with 0xFFFFFFFF
     sb   x22, 104(x6)       # ST (funct3=000): u8 tag writes only byte 0 -> 0xFFFFFFC8!
     lw   x24, 104(x6)       # read back word -> must be 0xFFFFFFC8
 
     # move stage to 1 and tell testbench phase 0 is done
     li   x7, 1
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     li   x7, 0x02000000
     li   x8, 0xAA
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
     # Trap 1: misaligned LTAG at 0x2044 (not multiple of 8)
     ltag 19, 68, 6
@@ -119,14 +119,14 @@ trap_test_2:
     # Trap 2: upper 5 bits of tag byte non-zero (0x80) at 0x2040
     li   x6, 0x2000
     li   x7, 0x11223344
-    sw   x7, 64(x6)
+    sb   x7, 64(x6)
     li   x7, 0x00000080
-    sw   x7, 68(x6)
+    sb   x7, 68(x6)
 
     li   x19, 0xCAFEBABE    # should stay unchanged when trap fires
 
     li   x7, 2
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     ltag 19, 64, 6
     j    fail_hang
 
@@ -134,14 +134,14 @@ trap_test_3:
     # Trap 3: reserved tag 011 (0x03) at 0x2048
     li   x6, 0x2000
     li   x7, 0x55667788
-    sw   x7, 72(x6)
+    sb   x7, 72(x6)
     li   x7, 0x00000003
-    sw   x7, 76(x6)
+    sb   x7, 76(x6)
 
     li   x20, 0xCAFEBABE    # should stay unchanged when trap fires
 
     li   x7, 3
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     ltag 20, 72, 6
     j    fail_hang
 
@@ -149,21 +149,21 @@ trap_test_4:
     # Trap 4: reserved tag 111 (0x07) at 0x2050
     li   x6, 0x2000
     li   x7, 0x99AABBCC
-    sw   x7, 80(x6)
+    sb   x7, 80(x6)
     li   x7, 0x00000007
-    sw   x7, 84(x6)
+    sb   x7, 84(x6)
 
     li   x25, 0xCAFEBABE    # should stay unchanged when trap fires
 
     li   x7, 4
-    sw   x7, 0(x3)
+    sb   x7, 0(x3)
     ltag 25, 80, 6
     j    fail_hang
 
 all_done:
     li   x7, 0x02000000
     li   x8, 0xAD
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
 fail_hang:
     j    fail_hang

@@ -15,34 +15,34 @@ main:
 
     # store test patterns into memory first
     li   x7, 0x000000C8     # 200 as u8, -56 as i8
-    sw   x7, 0(x5)
+    sb   x7, 0(x5)
 
     li   x7, 0x0000EA60     # 60000 as u16, -5536 as i16
-    sw   x7, 4(x5)
+    sb   x7, 4(x5)
 
     li   x7, 0xFFFFFFFF     # -1 as i32, 4294967295 as u32
-    sw   x7, 8(x5)
+    sb   x7, 8(x5)
 
     li   x7, 0xEE6B2800     # 4000000000 as u32
-    sw   x7, 12(x5)
+    sb   x7, 12(x5)
 
     li   x7, 2
-    sw   x7, 16(x5)
+    sb   x7, 16(x5)
 
     li   x7, 10
-    sw   x7, 20(x5)
+    sb   x7, 20(x5)
 
     li   x7, 0x80000000     # INT32_MIN (-2147483648 as i32, 2147483648 as u32)
-    sw   x7, 24(x5)
+    sb   x7, 24(x5)
 
     li   x7, 0x7FFFFFFF     # INT32_MAX (+2147483647)
-    sw   x7, 28(x5)
+    sb   x7, 28(x5)
 
     li   x7, 0x00008080     # byte 0 = 0x80 (-128 as i8, 128 as u8), half 0 = 0x8080
-    sw   x7, 32(x5)
+    sb   x7, 32(x5)
 
     li   x7, 0x00008000     # half 0 = 0x8000 (-32768 as i16, 32768 as u16)
-    sw   x7, 36(x5)
+    sb   x7, 36(x5)
 
     # load values with their tags
     lbu  x10, 0(x5)         # 200 (u8)
@@ -58,50 +58,50 @@ main:
 
     # --- SLT tests ---
     slt  x20, x10, x14      # u8(200) < i32(-1) -> 0
-    sw   x20, 0(x6)
+    sb   x20, 0(x6)
 
     slt  x20, x14, x10      # i32(-1) < u8(200) -> 1
-    sw   x20, 4(x6)
+    sb   x20, 4(x6)
 
     slt  x20, x12, x13      # u16(60000) < i16(-5536) -> 0
-    sw   x20, 8(x6)
+    sb   x20, 8(x6)
 
     slt  x20, x11, x10      # i8(-56) < u8(200) -> 1
-    sw   x20, 12(x6)
+    sb   x20, 12(x6)
 
     slt  x20, x10, x18      # u8(200) < u8(10) -> 0
-    sw   x20, 16(x6)
+    sb   x20, 16(x6)
 
     slt  x20, x18, x10      # u8(10) < u8(200) -> 1
-    sw   x20, 20(x6)
+    sb   x20, 20(x6)
 
     slt  x20, x14, x17      # i32(-1) < i32(2) -> 1
-    sw   x20, 24(x6)
+    sb   x20, 24(x6)
 
     slt  x20, x15, x17      # u32(4.29B) < i32(2) -> 0 (unsigned)
-    sw   x20, 28(x6)
+    sb   x20, 28(x6)
 
     slt  x20, x16, x14      # u32(4B) < i32(-1) -> 1 (promotes to u32)
-    sw   x20, 32(x6)
+    sb   x20, 32(x6)
 
     slt  x28, x19, x13      # u32(200) < i16(-5536) -> 1, keep in x28 to check tag
-    sw   x28, 36(x6)
+    sb   x28, 36(x6)
 
     # --- SLTI tests ---
     slti x20, x10, -1       # u8(200) < -1 -> 0
-    sw   x20, 40(x6)
+    sb   x20, 40(x6)
 
     slti x20, x12, -5       # u16(60000) < -5 -> 0
-    sw   x20, 44(x6)
+    sb   x20, 44(x6)
 
     slti x20, x11, 10       # i8(-56) < 10 -> 1
-    sw   x20, 48(x6)
+    sb   x20, 48(x6)
 
     slti x20, x15, 2        # u32(4.29B) < 2 -> 0
-    sw   x20, 52(x6)
+    sb   x20, 52(x6)
 
     slti x29, x19, -1       # u32(200) < -1 -> 1, keep in x29 to check tag
-    sw   x29, 56(x6)
+    sb   x29, 56(x6)
 
     # --- BLT branch tests ---
     li   x20, 0
@@ -110,7 +110,7 @@ main:
 blt1_t:
     li   x20, 1
 blt1_d:
-    sw   x20, 60(x6)
+    sb   x20, 60(x6)
 
     li   x20, 0
     blt  x14, x10, blt2_t   # i32(-1) < u8(200) -> taken
@@ -118,7 +118,7 @@ blt1_d:
 blt2_t:
     li   x20, 1
 blt2_d:
-    sw   x20, 64(x6)
+    sb   x20, 64(x6)
 
     li   x20, 0
     blt  x15, x17, blt3_t   # u32(4.29B) < i32(2) -> not taken
@@ -126,7 +126,7 @@ blt2_d:
 blt3_t:
     li   x20, 1
 blt3_d:
-    sw   x20, 68(x6)
+    sb   x20, 68(x6)
 
     li   x20, 0
     blt  x16, x14, blt4_t   # u32(4B) < i32(-1) -> taken
@@ -134,7 +134,7 @@ blt3_d:
 blt4_t:
     li   x20, 1
 blt4_d:
-    sw   x20, 72(x6)
+    sb   x20, 72(x6)
 
     li   x20, 0
     blt  x11, x13, blt5_t   # i8(-56) < i16(-5536) -> not taken
@@ -142,7 +142,7 @@ blt4_d:
 blt5_t:
     li   x20, 1
 blt5_d:
-    sw   x20, 76(x6)
+    sb   x20, 76(x6)
 
     # --- BGE branch tests ---
     li   x20, 0
@@ -151,7 +151,7 @@ blt5_d:
 bge1_t:
     li   x20, 1
 bge1_d:
-    sw   x20, 80(x6)
+    sb   x20, 80(x6)
 
     li   x20, 0
     bge  x14, x10, bge2_t   # i32(-1) >= u8(200) -> not taken
@@ -159,7 +159,7 @@ bge1_d:
 bge2_t:
     li   x20, 1
 bge2_d:
-    sw   x20, 84(x6)
+    sb   x20, 84(x6)
 
     li   x20, 0
     bge  x15, x17, bge3_t   # u32(4.29B) >= i32(2) -> taken
@@ -167,7 +167,7 @@ bge2_d:
 bge3_t:
     li   x20, 1
 bge3_d:
-    sw   x20, 88(x6)
+    sb   x20, 88(x6)
 
     li   x20, 0
     bge  x16, x14, bge4_t   # u32(4B) >= i32(-1) -> not taken
@@ -175,7 +175,7 @@ bge3_d:
 bge4_t:
     li   x20, 1
 bge4_d:
-    sw   x20, 92(x6)
+    sb   x20, 92(x6)
 
     li   x20, 0
     bge  x10, x10, bge5_t   # u8(200) >= u8(200) -> taken (equal)
@@ -183,7 +183,7 @@ bge4_d:
 bge5_t:
     li   x20, 1
 bge5_d:
-    sw   x20, 96(x6)
+    sb   x20, 96(x6)
 
     # --- Extra boundary edge cases ---
     lw   x21, 24(x5)        # INT32_MIN (i32)
@@ -191,29 +191,29 @@ bge5_d:
     lwu  23,  24, 5         # 0x80000000 (u32 = +2.14B)
 
     slt  x20, x21, x22      # i32(INT_MIN) < i32(INT_MAX) -> 1
-    sw   x20, 100(x6)
+    sb   x20, 100(x6)
 
     slt  x20, x23, x22      # u32(0x80000000) < i32(0x7FFFFFFF) -> 0 (unsigned!)
-    sw   x20, 104(x6)
+    sb   x20, 104(x6)
 
     slt  x20, x0, x23       # x0(0, i32) < u32(0x80000000) -> 1
-    sw   x20, 108(x6)
+    sb   x20, 108(x6)
 
     slt  x20, x23, x0       # u32(0x80000000) < x0(0, i32) -> 0
-    sw   x20, 112(x6)
+    sb   x20, 112(x6)
 
     lb   x24, 32(x5)        # i8(-128)
     lbu  x25, 32(x5)        # u8(128)
     slt  x20, x24, x25      # i8(-128) < u8(128) -> 1
-    sw   x20, 116(x6)
+    sb   x20, 116(x6)
 
     lh   x26, 36(x5)        # i16(-32768)
     lhu  x27, 36(x5)        # u16(32768)
     slt  x20, x26, x27      # i16(-32768) < u16(32768) -> 1
-    sw   x20, 120(x6)
+    sb   x20, 120(x6)
 
     slt  x20, x10, x19      # u8(200) < u32(200) -> 0 (equal across different tags)
-    sw   x20, 124(x6)
+    sb   x20, 124(x6)
 
     li   x20, 0
     bge  x10, x19, bge6_t   # u8(200) >= u32(200) -> 1 (equal across different tags)
@@ -221,12 +221,12 @@ bge5_d:
 bge6_t:
     li   x20, 1
 bge6_d:
-    sw   x20, 128(x6)
+    sb   x20, 128(x6)
 
     # done flag
     li   x7, 0x02000000
     li   x8, 0xAA
-    sw   x8, 0(x7)
+    sb   x8, 0(x7)
 
 hang:
     j    hang

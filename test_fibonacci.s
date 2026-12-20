@@ -29,8 +29,8 @@ main:
     lhu  s1, 0(t1)           # s1 = F1 = 1 (TAG_U16)
 
     li   t2, 0x2000          # Output buffer for iterative sequence
-    sw   s0, 0(t2)           # Store F0 (offset 0)
-    sw   s1, 4(t2)           # Store F1 (offset 4)
+    sb   s0, 0(t2)           # Store F0 (offset 0)
+    sb   s1, 4(t2)           # Store F1 (offset 4)
 
     li   t3, 2               # Loop index i = 2
     li   t4, 11              # Loop limit = 11 (computes up to F10)
@@ -38,7 +38,7 @@ main:
 
 iter_loop:
     add  s2, s0, s1          # s2 = s0 + s1 (tag promotion in hardware!)
-    sw   s2, 0(t5)           # Store Fi using polymorphic ST
+    sb   s2, 0(t5)           # Store Fi using polymorphic ST
     mv   s0, s1              # s0 = s1
     mv   s1, s2              # s1 = s2
     addi t5, t5, 4           # Increment write pointer
@@ -52,14 +52,14 @@ iter_loop:
     jal  ra, fib_recursive
     # Result returns in a0 = 55 (0x37)
     li   t2, 0x2100
-    sw   a0, 0(t2)           # Store recursive result at 0x2100
+    sb   a0, 0(t2)           # Store recursive result at 0x2100
 
     # -------------------------------------------------------------
     # Signal Completion to Testbench: write 0xAA to 0x02000000
     # -------------------------------------------------------------
     li   t0, 0x02000000
     li   t1, 0xAA
-    sw   t1, 0(t0)
+    sb   t1, 0(t0)
 
 hang:
     j    hang
@@ -71,9 +71,9 @@ hang:
 # -----------------------------------------------------------------
 fib_recursive:
     addi sp, sp, -16
-    sw   ra, 12(sp)
-    sw   s0, 8(sp)
-    sw   s1, 4(sp)
+    sb   ra, 12(sp)
+    sb   s0, 8(sp)
+    sb   s1, 4(sp)
 
     mv   s0, a0              # s0 = n
     li   t0, 1
