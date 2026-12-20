@@ -122,6 +122,19 @@ test_ltag.hex: test_ltag.elf
 tag_testbench_ltag_bin: tag_testbench_ltag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 	iverilog -g2012 -o tag_testbench_ltag_bin -D NERV_DBGREGS tag_testbench_ltag.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
 
+# Cast instructions (CTUB..CTSW) test
+test_casts: test_casts.hex tag_testbench_casts_bin
+	vvp -N tag_testbench_casts_bin
+
+test_casts.elf: test_casts.s
+	$(TOOLCHAIN_PREFIX)gcc -march=$(RISCV_ARCH) -mabi=ilp32 -nostdlib -Ttext=0x0 -o $@ $^
+
+test_casts.hex: test_casts.elf
+	$(TOOLCHAIN_PREFIX)objcopy -O verilog $< $@
+
+tag_testbench_casts_bin: tag_testbench_casts.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+	iverilog -g2012 -o tag_testbench_casts_bin -D NERV_DBGREGS tag_testbench_casts.sv nerv.sv tag_regfile.sv tag_canonicalizer.sv
+
 
 checks:
 	python3 ../../checks/genchecks.py
@@ -147,4 +160,5 @@ clean:
 	rm -rf test_signedness.elf test_signedness.hex tag_testbench_signedness_bin
 	rm -rf test_stag.elf test_stag.hex tag_testbench_stag_bin
 	rm -rf test_ltag.elf test_ltag.hex tag_testbench_ltag_bin
+	rm -rf test_casts.elf test_casts.hex tag_testbench_casts_bin
 	rm -rf disasm.o disasm.s checks/ cexdata/

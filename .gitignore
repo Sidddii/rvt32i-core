@@ -13,6 +13,7 @@ test_fibonacci_bin
 tag_testbench_signedness_bin
 tag_testbench_stag_bin
 tag_testbench_ltag_bin
+tag_testbench_casts_bin
 *.vcd
 gtkwave.log
 
